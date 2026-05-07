@@ -11,7 +11,6 @@ provider:
     restApiRootResourceId: !ImportValue MainRestApiRootResourceId
   environment:
     ORDERS_TABLE: !Ref OrdersTable
-    SQS_QUEUE_URL: !Ref OrdersQueue
     STAGE: ${self:provider.stage}
     CORS_ORIGINS: ${file(./config/config-${self:provider.stage}.json):CORS_ORIGINS}
   iamRoleStatements:
@@ -25,11 +24,6 @@ provider:
       Resource:
         - !GetAtt OrdersTable.Arn
         - !Sub "${OrdersTable.Arn}/index/*"
-    - Effect: Allow
-      Action:
-        - sqs:SendMessage
-      Resource:
-        - !GetAtt OrdersQueue.Arn
     - Effect: Allow
       Action:
         - lambda:InvokeFunction
@@ -185,19 +179,3 @@ resources:
             Projection:
               ProjectionType: ALL
 
-    OrdersQueue:
-      Type: AWS::SQS::Queue
-      Properties:
-        QueueName: ${self:service}-${self:provider.stage}-orders-queue
-        # Retener mensajes no procesados 4 días
-        MessageRetentionPeriod: 345600
-
-  Outputs:
-    OrdersQueueUrl:
-      Value: !Ref OrdersQueue
-      Export:
-        Name: OrdersQueueUrl
-    OrdersQueueArn:
-      Value: !GetAtt OrdersQueue.Arn
-      Export:
-        Name: OrdersQueueArn

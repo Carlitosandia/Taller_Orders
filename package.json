@@ -13,7 +13,6 @@
   "license": "ISC",
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.726.1",
-    "@aws-sdk/client-sqs": "^3.726.1",
     "@aws-sdk/lib-dynamodb": "^3.726.1",
     "uuid": "^11.0.5"
   },

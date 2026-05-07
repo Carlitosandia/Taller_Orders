@@ -1,6 +1,5 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
 import { PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { SQSClient, SendMessageCommand } from "@aws-sdk/client-sqs";
 import { v4 as uuidv4 } from "uuid";
 import { dynamo } from "../lib/dynamodb";
 import { badRequest, created, internalError } from "../lib/response";
@@ -9,14 +8,6 @@ import { invokeLambda, productsFn } from "../lib/lambdaInvoke";
 import type { Order, OrderItem } from "../types/order";
 
 const ORDERS_TABLE = process.env.ORDERS_TABLE!;
-const SQS_QUEUE_URL = process.env.SQS_QUEUE_URL!;
-const isLocal = process.env.STAGE === "local";
-
-const sqs = new SQSClient(
-  isLocal
-    ? { endpoint: "http://localhost:4566", region: "us-east-1" }
-    : {}
-);
 
 // Obtiene un producto desde Taller-Products vía Lambda invoke
 async function fetchProduct(
@@ -137,20 +128,6 @@ async function createOrderHandler(event: APIGatewayProxyEvent): Promise<APIGatew
       }
       decremented.push(item);
     }
-
-    // ── 4. Publicar evento de confirmación a SQS ───────────────────────────────
-    await sqs.send(
-      new SendMessageCommand({
-        QueueUrl: SQS_QUEUE_URL,
-        MessageBody: JSON.stringify({
-          eventType: "ORDER_CONFIRMATION",
-          orderId: order.orderId,
-          userId: order.userId,
-          items: order.items,
-          total: order.total,
-        }),
-      })
-    );
 
     return created({ order });
   } catch (err) {

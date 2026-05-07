@@ -1,6 +1,5 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
 import { GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { SQSClient, SendMessageCommand } from "@aws-sdk/client-sqs";
 import { dynamo } from "../lib/dynamodb";
 import { badRequest, forbidden, internalError, notFound, ok } from "../lib/response";
 import { withCors } from "../common/cors";
@@ -8,14 +7,6 @@ import { invokeLambda, productsFn } from "../lib/lambdaInvoke";
 import type { Order } from "../types/order";
 
 const ORDERS_TABLE = process.env.ORDERS_TABLE!;
-const SQS_QUEUE_URL = process.env.SQS_QUEUE_URL!;
-const isLocal = process.env.STAGE === "local";
-
-const sqs = new SQSClient(
-  isLocal
-    ? { endpoint: "http://localhost:4566", region: "us-east-1" }
-    : {}
-);
 
 async function cancelOrderHandler(event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> {
   try {
@@ -67,18 +58,6 @@ async function cancelOrderHandler(event: APIGatewayProxyEvent): Promise<APIGatew
         // status es palabra reservada en DynamoDB
         ExpressionAttributeNames: { "#status": "status" },
         ExpressionAttributeValues: { ":status": "cancelled", ":updatedAt": now },
-      })
-    );
-
-    // Publicar evento de cancelación a SQS para que Taller-Notifications reaccione
-    await sqs.send(
-      new SendMessageCommand({
-        QueueUrl: SQS_QUEUE_URL,
-        MessageBody: JSON.stringify({
-          eventType: "ORDER_CANCELLED",
-          orderId,
-          userId: existing.Item.userId,
-        }),
       })
     );
 
